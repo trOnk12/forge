@@ -4,6 +4,7 @@ from forge.query import CostSummary, SessionDiff, DiffOp, DiffLine, cost_summary
 from forge.instrument import ForgeSession
 from forge.wrappers import wrap, set_active, get_active
 from forge.export import render_html
+from forge.analyze import analyze, AnalysisResult, Finding, Severity
 
 __all__ = [
     "Event", "EventType", "Session", "SEMANTIC_TYPES", "TECHNICAL_TYPES",
@@ -13,4 +14,5 @@ __all__ = [
     "ForgeSession",
     "wrap", "set_active", "get_active",
     "render_html",
+    "analyze", "AnalysisResult", "Finding", "Severity",
 ]

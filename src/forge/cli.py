@@ -17,6 +17,7 @@ from uuid import UUID
 
 import typer
 from rich import box
+from rich.rule import Rule
 from rich.columns import Columns
 from rich.console import Console
 from rich.panel import Panel
@@ -30,6 +31,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from forge.model import Event, EventType, SEMANTIC_TYPES
 from forge.store import SQLiteEventStore
 from forge.query import semantic_trace, cost_summary, diff
+from forge.analyze import analyze, Severity
 
 app     = typer.Typer(name="forge", help="Inspect .forge session files.", add_completion=False,
                      invoke_without_command=True)
@@ -423,6 +425,68 @@ def export(
     console.print(f"[green]Exported:[/green] {out_path}  [dim]({len(html_str)//1024}KB)[/dim]")
     if not no_open:
         webbrowser.open(out_path.resolve().as_uri())
+
+
+@app.command()
+def analyze_cmd(
+    file: Path = typer.Argument(..., help="Path to a .forge file"),
+):
+    """Detect reasoning failures — hallucinations, loops, unverified hypotheses."""
+    from rich.padding import Padding
+
+    label, events = _load(file)
+    result = analyze(events)
+
+    grade_colour = {"A": "green", "B": "green", "C": "yellow",
+                    "D": "yellow", "F": "red"}.get(result.grade(), "white")
+    score_colour = "green" if result.health_score >= 75 else \
+                   "yellow" if result.health_score >= 40 else "red"
+
+    console.print()
+    console.print(Rule(f"[bold]forge analyze[/bold]  [dim]{file.name}[/dim]", style="dim blue"))
+    console.print()
+
+    # Score header
+    score_text = Text()
+    score_text.append(f"  {result.health_score}/100  ", style=f"bold {score_colour}")
+    score_text.append(f"Grade: ", style="dim")
+    score_text.append(result.grade(), style=f"bold {grade_colour}")
+    score_text.append(f"   {result.total_events} events  "
+                      f"{result.semantic_count} semantic  "
+                      f"{result.total_tokens} tokens  "
+                      f"{result.total_latency}ms", style="dim")
+    console.print(score_text)
+    console.print()
+
+    if not result.findings:
+        console.print("  [green]No reasoning failures detected. Reasoning looks healthy.[/green]")
+    else:
+        sev_colour = {Severity.CRITICAL: "red", Severity.WARNING: "yellow", Severity.INFO: "dim"}
+        sev_icon   = {Severity.CRITICAL: "X", Severity.WARNING: "!", Severity.INFO: "i"}
+
+        for f in result.findings:
+            col  = sev_colour[f.severity]
+            icon = sev_icon[f.severity]
+            console.print(f"  [{col}][{icon}] {f.code.value}[/{col}]")
+            console.print(f"      [bold]{f.title}[/bold]")
+            console.print(f"      [dim]{f.detail}[/dim]")
+            if f.suggestion:
+                console.print(f"      [cyan]-> {f.suggestion}[/cyan]")
+            console.print()
+
+    if result.critical:
+        console.print(f"  [red]{len(result.critical)} critical issue(s) found.[/red]  "
+                      f"[dim]Fix these before trusting this agent's output.[/dim]")
+    elif result.warnings:
+        console.print(f"  [yellow]{len(result.warnings)} warning(s).[/yellow]  "
+                      f"[dim]Review before deploying.[/dim]")
+    else:
+        console.print("  [green]All checks passed.[/green]")
+
+    console.print()
+
+
+app.command("analyze")(analyze_cmd)
 
 
 if __name__ == "__main__":
