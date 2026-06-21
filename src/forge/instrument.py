@@ -19,6 +19,8 @@ from __future__ import annotations
 import time
 from typing import Any
 
+from uuid import UUID
+
 from forge.model import Event, EventType, Session
 from forge.store import EventStore
 
@@ -27,9 +29,15 @@ class ForgeSession:
     """Live instrumentation context for one agent session."""
 
     def __init__(self, store: EventStore, label: str | None = None) -> None:
-        self._store   = store
-        self._session = Session.create(label=label)
+        self._store    = store
+        self._session  = Session.create(label=label)
+        self._last_id: UUID | None = None
         store.write_session(self._session)
+
+    @property
+    def last_id(self) -> UUID | None:
+        """ID of the most recently emitted event — used as default parent."""
+        return self._last_id
 
     @property
     def session(self) -> Session:
@@ -50,6 +58,7 @@ class ForgeSession:
             parent_id=parent_id,
         )
         self._store.write_event(e)
+        self._last_id = e.id
         return e
 
     # --- semantic layer --------------------------------------------------------
@@ -140,6 +149,8 @@ class ForgeSession:
         return closed
 
     def __enter__(self) -> ForgeSession:
+        from forge.wrappers import set_active
+        set_active(self)
         return self
 
     def __exit__(self, *_: object) -> None:

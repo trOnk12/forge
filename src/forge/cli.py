@@ -122,7 +122,7 @@ def _build_tree(
         Text.assemble(
             Text(" FORGE ", style="bold white on dark_blue"),
             "  ",
-            Text(label, style="bold white"),
+            Text.from_markup(label),
         ),
         guide_style="dim blue",
     )
