@@ -1,0 +1,114 @@
+{
+  "name": "forge-ai",
+  "displayName": "Forge — AI Agent Observability",
+  "description": "Inspect AI agent reasoning directly in VS Code. See what the AI was thinking, not just what it did.",
+  "version": "0.1.0",
+  "publisher": "forge-ai",
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Other", "Debuggers"],
+  "keywords": ["AI", "agent", "observability", "LLM", "debugging", "forge"],
+  "activationEvents": [
+    "onLanguage:forge",
+    "workspaceContains:**/*.forge"
+  ],
+  "main": "./src/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "forge.inspect",
+        "title": "Forge: Inspect Session",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "forge.review",
+        "title": "Forge: AI Review This File",
+        "icon": "$(beaker)"
+      },
+      {
+        "command": "forge.openLast",
+        "title": "Forge: Open Last Session",
+        "icon": "$(history)"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "forge.inspect",
+          "when": "resourceExtname == .forge",
+          "group": "navigation"
+        },
+        {
+          "command": "forge.review",
+          "when": "resourceExtname == .kt || resourceExtname == .py || resourceExtname == .ts || resourceExtname == .js",
+          "group": "navigation"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "forge.review",
+          "when": "resourceExtname == .kt || resourceExtname == .py || resourceExtname == .ts",
+          "group": "navigation"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "forge.review",
+          "when": "resourceExtname == .kt || resourceExtname == .py || resourceExtname == .ts || resourceExtname == .js",
+          "group": "forge"
+        }
+      ]
+    },
+    "languages": [
+      {
+        "id": "forge",
+        "extensions": [".forge"],
+        "mimetypes": ["application/x-forge"]
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "forge-sidebar",
+          "title": "Forge",
+          "icon": "$(telescope)"
+        }
+      ]
+    },
+    "views": {
+      "forge-sidebar": [
+        {
+          "type": "webview",
+          "id": "forge.sessionView",
+          "name": "Agent Reasoning"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Forge",
+      "properties": {
+        "forge.pythonPath": {
+          "type": "string",
+          "default": "python",
+          "description": "Python executable to use for Forge commands"
+        },
+        "forge.forgeSrcPath": {
+          "type": "string",
+          "default": "C:\\Forge",
+          "description": "Path to the Forge project (containing src/forge)"
+        },
+        "forge.defaultModel": {
+          "type": "string",
+          "default": "qwen2.5-coder:7b",
+          "description": "Default Ollama model for AI review"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "install-ext": "npm install"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/vscode": "^1.85.0"
+  }
+}
