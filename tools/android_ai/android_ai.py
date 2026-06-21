@@ -170,13 +170,44 @@ def _run(
                     parent_id = hyp.id,
                 )
 
-    # Display result
+    # Display result in terminal
     _display(command, file_path.name, parsed, raw)
-    console.print(f"\n[dim]Recorded to:[/dim] {out_path}")
-    console.print(f"[dim]Inspect:[/dim]  forge inspect {out_path}")
-    console.print(f"[dim]HTML:[/dim]     forge export  {out_path}\n")
+
+    # Auto-generate rich HTML report and open in browser
+    _export_html(out_path, label, content, file_path.name)
+
+    console.print(f"\n[dim]Session:[/dim] {out_path}")
+    console.print(f"[dim]Inspect:[/dim] forge inspect {out_path}\n")
 
     return out_path
+
+
+def _export_html(forge_path: Path, label: str, source: str, filename: str) -> None:
+    """Generate rich HTML review report and open in browser."""
+    try:
+        import sys, os, webbrowser
+        forge_src = str(Path(__file__).parent.parent.parent / "src")
+        if forge_src not in sys.path:
+            sys.path.insert(0, forge_src)
+        from forge.store import SQLiteEventStore
+        from forge.review_export import render_review_html
+        from uuid import UUID
+
+        with SQLiteEventStore(forge_path) as store:
+            rows = store._conn.execute(
+                "SELECT id FROM sessions ORDER BY started_at DESC"
+            ).fetchone()
+            if not rows:
+                return
+            events = store.get_events(UUID(rows[0]))
+
+        html_str  = render_review_html(label, events, source, filename)
+        html_path = forge_path.with_suffix(".html")
+        html_path.write_text(html_str, encoding="utf-8")
+        console.print(f"[green]Report:[/green]  {html_path}")
+        webbrowser.open(html_path.resolve().as_uri())
+    except Exception as e:
+        console.print(f"[dim]HTML export skipped: {e}[/dim]")
 
 
 def _display(command: str, filename: str, parsed: dict, raw: str) -> None:

@@ -134,36 +134,37 @@ if ($currentPath -notlike "*$launcherDir*") {
 Write-Step "Writing Android Studio External Tools config..."
 $studioConfig = Join-Path $ForgePath "tools\android_ai\android-studio-tools.xml"
 
-# Find Python path
-$pythonPath = python -c "import sys; print(sys.executable)"
+# Find Python path — forward slashes required by IntelliJ XML parser
+$pythonPath  = (python -c "import sys; print(sys.executable)").Replace('\','/')
+$forgePathFwd = $ForgePath.Replace('\','/')
 
 $xml = @"
 <toolSet name="Forge">
   <tool name="Forge: Review File" description="AI code review with reasoning trace (Forge)" showInMainMenu="true" showInEditor="true" showInProject="true" showInSearchPopup="false" disabled="false" useConsole="true" showConsoleOnStdOut="true" showConsoleOnStdErr="true" synchronizeAfterRun="false">
     <exec>
       <option name="COMMAND" value="$pythonPath" />
-      <option name="PARAMETERS" value="$ForgePath\android-ai.py review `$FilePath`$" />
+      <option name="PARAMETERS" value="$forgePathFwd/android-ai.py review `$FilePath`$" />
       <option name="WORKING_DIRECTORY" value="`$ProjectFileDir`$" />
     </exec>
   </tool>
   <tool name="Forge: Explain File" description="AI explanation with reasoning trace (Forge)" showInMainMenu="true" showInEditor="true" showInProject="true" showInSearchPopup="false" disabled="false" useConsole="true" showConsoleOnStdOut="true" showConsoleOnStdErr="true" synchronizeAfterRun="false">
     <exec>
       <option name="COMMAND" value="$pythonPath" />
-      <option name="PARAMETERS" value="$ForgePath\android-ai.py explain `$FilePath`$" />
+      <option name="PARAMETERS" value="$forgePathFwd/android-ai.py explain `$FilePath`$" />
       <option name="WORKING_DIRECTORY" value="`$ProjectFileDir`$" />
     </exec>
   </tool>
   <tool name="Forge: Review PR (git diff)" description="AI review of staged changes (Forge)" showInMainMenu="true" showInEditor="true" showInProject="true" showInSearchPopup="false" disabled="false" useConsole="true" showConsoleOnStdOut="true" showConsoleOnStdErr="true" synchronizeAfterRun="false">
     <exec>
       <option name="COMMAND" value="$pythonPath" />
-      <option name="PARAMETERS" value="$ForgePath\android-ai.py pr" />
+      <option name="PARAMETERS" value="$forgePathFwd/android-ai.py pr" />
       <option name="WORKING_DIRECTORY" value="`$ProjectFileDir`$" />
     </exec>
   </tool>
   <tool name="Forge: History" description="Show recent Forge sessions" showInMainMenu="true" showInEditor="false" showInProject="true" showInSearchPopup="false" disabled="false" useConsole="true" showConsoleOnStdOut="true" showConsoleOnStdErr="true" synchronizeAfterRun="false">
     <exec>
       <option name="COMMAND" value="$pythonPath" />
-      <option name="PARAMETERS" value="$ForgePath\android-ai.py history" />
+      <option name="PARAMETERS" value="$forgePathFwd/android-ai.py history" />
       <option name="WORKING_DIRECTORY" value="`$ProjectFileDir`$" />
     </exec>
   </tool>
@@ -172,6 +173,24 @@ $xml = @"
 
 $xml | Out-File $studioConfig -Encoding UTF8
 Write-OK "Config written to: $studioConfig"
+
+# Copy directly into Android Studio config dir (avoids broken import dialog)
+Write-Step "Installing into Android Studio..."
+$googleDir = Join-Path $env:APPDATA "Google"
+$asDirs = Get-ChildItem $googleDir -Directory -ErrorAction SilentlyContinue |
+          Where-Object { $_.Name -like "AndroidStudio[0-9]*" } |
+          Sort-Object Name -Descending
+if ($asDirs) {
+    $latest = $asDirs[0].FullName
+    $toolsTarget = Join-Path $latest "tools"
+    New-Item -ItemType Directory -Force -Path $toolsTarget | Out-Null
+    Copy-Item $studioConfig "$toolsTarget\Forge.xml" -Force
+    Write-OK "Installed to: $toolsTarget\Forge.xml"
+    Write-Host "   Restart Android Studio — tools appear automatically." -ForegroundColor Yellow
+} else {
+    Write-Warn "Android Studio config dir not found. Manual install:"
+    Write-Warn "  Copy $studioConfig to %APPDATA%\Google\AndroidStudio<version>\tools\Forge.xml"
+}
 
 # ---------------------------------------------------------------------------
 # Done

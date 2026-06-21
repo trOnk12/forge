@@ -1,0 +1,12 @@
+E/AndroidRuntime: FATAL EXCEPTION: main
+    Process: com.arrive.app, PID: 12453
+    java.lang.NullPointerException: Attempt to invoke virtual method 'void android.view.View.setVisibility(int)' on a null object reference
+        at com.arrive.ui.UserFragment.updateUI(UserFragment.kt:87)
+        at com.arrive.ui.UserFragment.access$updateUI(UserFragment.kt:23)
+        at com.arrive.ui.UserFragment$observeViewModel$1.onChanged(UserFragment.kt:67)
+        at androidx.lifecycle.LiveData.considerNotify(LiveData.java:131)
+        at androidx.lifecycle.LiveData.dispatchingValue(LiveData.java:149)
+        at androidx.lifecycle.LiveData.setValue(LiveData.java:307)
+        at androidx.lifecycle.MutableLiveData.setValue(MutableLiveData.java:49)
+        at com.arrive.vm.UserViewModel.loadUser(UserViewModel.kt:44)
+        at android.os.Handler.handleMessage(Handler.java:942)
