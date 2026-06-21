@@ -31,24 +31,32 @@ from forge.model import Event, EventType, SEMANTIC_TYPES
 from forge.store import SQLiteEventStore
 from forge.query import semantic_trace, cost_summary, diff
 
-app     = typer.Typer(name="forge", help="Inspect .forge session files.", add_completion=False)
+app     = typer.Typer(name="forge", help="Inspect .forge session files.", add_completion=False,
+                     invoke_without_command=True)
 console = Console()
+
+
+@app.callback()
+def main(ctx: typer.Context) -> None:
+    """Show landing screen when forge is run with no subcommand."""
+    if ctx.invoked_subcommand is None:
+        _landing()
 
 # ---------------------------------------------------------------------------
 # Visual identity per event type
 # ---------------------------------------------------------------------------
 
 _STYLE: dict[EventType, tuple[str, str]] = {
-    # (colour, short label)
-    EventType.OBSERVATION:  ("cyan",         "OBS"),
-    EventType.HYPOTHESIS:   ("yellow",       "HYP"),
-    EventType.EVIDENCE:     ("steel_blue1",  "EVI"),
-    EventType.VERIFICATION: ("green",        "VER"),
-    EventType.DECISION:     ("magenta",      "DEC"),
-    EventType.FEEDBACK:     ("bright_green", "FB "),
-    EventType.LLM_CALL:     ("grey50",       "LLM"),
-    EventType.TOOL_CALL:    ("grey46",       "TLK"),
-    EventType.ERROR:        ("red",          "ERR"),
+    # (colour, full label shown in tree)
+    EventType.OBSERVATION:  ("cyan",         "observed"),
+    EventType.HYPOTHESIS:   ("yellow",       "hypothesis"),
+    EventType.EVIDENCE:     ("steel_blue1",  "evidence"),
+    EventType.VERIFICATION: ("green",        "verified"),
+    EventType.DECISION:     ("magenta",      "decided"),
+    EventType.FEEDBACK:     ("bright_green", "feedback"),
+    EventType.LLM_CALL:     ("grey50",       "llm call"),
+    EventType.TOOL_CALL:    ("grey46",       "tool call"),
+    EventType.ERROR:        ("red",          "error"),
 }
 
 
@@ -173,6 +181,62 @@ def _legend() -> Table:
             Text.assemble(Text(f" {lb} ", style=f"bold {cb} on grey15"), f"  {tb.value}"),
         )
     return t
+
+
+# ---------------------------------------------------------------------------
+# Landing screen
+# ---------------------------------------------------------------------------
+
+def _landing() -> None:
+    from rich.padding import Padding
+
+    console.print()
+    console.print(Panel.fit(
+        "[bold white] FORGE [/bold white]",
+        border_style="dark_blue",
+        padding=(0, 4),
+    ))
+    console.print()
+    console.print("  [bold]What is Forge?[/bold]")
+    console.print()
+    console.print("  Forge records [cyan]what your AI agent was thinking[/cyan] -- not just what it did.")
+    console.print("  Every observation, assumption, and decision is captured as an event")
+    console.print("  and stored in a local file you can inspect, diff, and replay.")
+    console.print()
+    console.print("  " + "-" * 70, style="dim")
+    console.print()
+    console.print("  [bold]What you see in [cyan]forge inspect[/cyan]:[/bold]")
+    console.print()
+
+    example = Tree(
+        Text.assemble(Text(" FORGE ", style="bold white on dark_blue"), "  Debug: KeyError in get_config"),
+        guide_style="dim blue",
+    )
+    n1 = example.add(Text.assemble(Text(" observed ", style="bold cyan on grey15"),  "  user asked: \"debug this Python code\""))
+    n2 = n1.add(Text.assemble(Text(" llm call ", style="bold grey50 on grey15"),  "  qwen2.5  113 tokens  768ms"))
+    n3 = n2.add(Text.assemble(Text(" hypothesis ", style="bold yellow on grey15"), "  root cause is KeyError on missing key  conf=0.8"))
+    n3.add(Text.assemble(Text(" evidence ", style="bold steel_blue1 on grey15"),   "  [+] code raises KeyError when key absent"))
+    n4 = n3.add(Text.assemble(Text(" verified ", style="bold green on grey15"),    "  confirmed"))
+    n4.add(Text.assemble(Text(" decided ", style="bold magenta on grey15"),         "  use dict.get() with a default value"))
+    console.print(Padding(example, (0, 4)))
+
+    console.print()
+    console.print("  Each node is one step in the agent's reasoning, linked to its cause.")
+    console.print()
+    console.print("  " + "-" * 70, style="dim")
+    console.print()
+    console.print("  [bold]Commands:[/bold]")
+    console.print()
+    console.print("  [cyan]forge inspect[/cyan]  [dim]<file.forge>[/dim]       Full causal tree - what the agent did and why")
+    console.print("  [cyan]forge semantic[/cyan] [dim]<file.forge>[/dim]       Reasoning only - hide LLM/tool noise")
+    console.print("  [cyan]forge cost[/cyan]     [dim]<file.forge>[/dim]       Token usage and latency per LLM call")
+    console.print("  [cyan]forge diff[/cyan]     [dim]<a.forge> <b.forge>[/dim]  Compare reasoning shape of two sessions")
+    console.print()
+    console.print("  [bold]Quick start:[/bold]")
+    console.print()
+    console.print("  [dim]$[/dim] python examples/auto_agent.py")
+    console.print("  [dim]$[/dim] forge inspect examples/auto_agent.forge")
+    console.print()
 
 
 # ---------------------------------------------------------------------------
@@ -339,6 +403,26 @@ def diff_cmd(
     delta.add_row("[dim]delta[/dim]", _sign(tok_d), _sign(lat_d, "ms"), _sign(err_d))
     console.print(Panel(delta, border_style="dim blue", title="[dim]cost[/dim]"))
     console.print()
+
+
+@app.command()
+def export(
+    file:     Path = typer.Argument(..., help="Path to a .forge file"),
+    out:      Path = typer.Option(None, "--out", help="Output path (default: <file>.html)"),
+    no_open:  bool = typer.Option(False, "--no-open", help="Don't open browser automatically"),
+):
+    """Export session as a self-contained interactive HTML file."""
+    from forge.export import render_html
+    import webbrowser
+
+    label, events = _load(file)
+    html_str  = render_html(label, events)
+    out_path  = out or file.with_suffix(".html")
+    out_path.write_text(html_str, encoding="utf-8")
+
+    console.print(f"[green]Exported:[/green] {out_path}  [dim]({len(html_str)//1024}KB)[/dim]")
+    if not no_open:
+        webbrowser.open(out_path.resolve().as_uri())
 
 
 if __name__ == "__main__":

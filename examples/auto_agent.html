@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Forge: Auto-instrumented agent</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #0d1117;
+  color: #e6edf3;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+}
+a { color: #58a6ff; }
+
+/* Header */
+.header {
+  background: #161b22;
+  border-bottom: 1px solid #30363d;
+  padding: 20px 32px;
+}
+.header h1 {
+  font-size: 20px;
+  font-weight: 600;
+  color: #f0f6fc;
+  margin-bottom: 12px;
+}
+.forge-badge {
+  background: #1f6feb;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 4px;
+  margin-right: 10px;
+  letter-spacing: 1px;
+}
+.stats {
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.stat { display: flex; flex-direction: column; }
+.stat-value { font-size: 22px; font-weight: 600; color: #f0f6fc; }
+.stat-label { font-size: 11px; color: #8b949e; text-transform: uppercase; letter-spacing: .5px; }
+
+/* Controls */
+.controls {
+  padding: 12px 32px;
+  background: #161b22;
+  border-bottom: 1px solid #30363d;
+  display: flex;
+  gap: 8px;
+}
+button {
+  background: #21262d;
+  color: #c9d1d9;
+  border: 1px solid #30363d;
+  padding: 4px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12px;
+}
+button:hover { background: #30363d; }
+
+/* Layout */
+.main { display: flex; gap: 0; }
+.tree-pane {
+  flex: 1;
+  padding: 24px 32px;
+  overflow-x: auto;
+}
+.side-pane {
+  width: 280px;
+  min-width: 280px;
+  padding: 24px 20px;
+  border-left: 1px solid #30363d;
+  background: #161b22;
+}
+
+/* Tree nodes */
+details.node { margin: 4px 0 4px 20px; }
+details.node > summary { list-style: none; }
+details.node > summary::-webkit-details-marker { display: none; }
+
+.node-summary {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 10px;
+  border-left: 3px solid #30363d;
+  border-radius: 0 6px 6px 0;
+  cursor: pointer;
+  transition: background .1s;
+  flex-wrap: wrap;
+}
+.node-summary:hover { background: #161b22; }
+
+.badge {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .5px;
+  min-width: 80px;
+}
+.node-text { flex: 1; color: #c9d1d9; }
+.ts { font-size: 11px; margin-left: auto; }
+
+.payload {
+  margin: 4px 0 4px 20px;
+  background: #161b22;
+  border: 1px solid #21262d;
+  border-radius: 6px;
+  padding: 10px 14px;
+  display: none;
+}
+details[open] > .payload { display: block; }
+.payload pre {
+  font-family: 'Cascadia Code', 'Fira Code', monospace;
+  font-size: 12px;
+  color: #8b949e;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.children { margin-left: 12px; border-left: 1px dashed #21262d; padding-left: 4px; }
+
+/* Utility */
+.dim { color: #6e7681; }
+.confirmed { color: #4ade80; }
+.inconclusive { color: #fbbf24; }
+.error-text { color: #f87171; }
+.sup-yes { color: #4ade80; font-weight: 700; }
+.sup-no  { color: #f87171; font-weight: 700; }
+
+/* Token chart */
+.token-chart { margin-top: 8px; }
+.token-chart h3 { font-size: 12px; color: #8b949e; text-transform: uppercase; margin-bottom: 12px; letter-spacing: .5px; }
+.bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.bar-label { min-width: 36px; font-size: 11px; }
+.bars { display: flex; gap: 2px; }
+.bar { height: 14px; border-radius: 2px; min-width: 2px; }
+.bar-prompt { background: #1f6feb; }
+.bar-compl  { background: #388bfd; opacity: .7; }
+.bar-num { font-size: 11px; }
+
+/* Legend */
+.legend { margin-top: 24px; }
+.legend h3 { font-size: 12px; color: #8b949e; text-transform: uppercase; margin-bottom: 10px; letter-spacing: .5px; }
+.legend-item { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; }
+.legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1><span class="forge-badge">FORGE</span>Auto-instrumented agent</h1>
+  <div class="stats">
+    <div class="stat">
+      <span class="stat-value">7</span>
+      <span class="stat-label">events</span>
+    </div>
+    <div class="stat">
+      <span class="stat-value" style="color:#22d3ee">5</span>
+      <span class="stat-label">semantic</span>
+    </div>
+    <div class="stat">
+      <span class="stat-value" style="color:#6b7280">2</span>
+      <span class="stat-label">technical</span>
+    </div>
+    <div class="stat">
+      <span class="stat-value" style="color:#60a5fa">298</span>
+      <span class="stat-label">tokens</span>
+    </div>
+    <div class="stat">
+      <span class="stat-value" style="color:#fbbf24">9935ms</span>
+      <span class="stat-label">llm latency</span>
+    </div>
+    
+  </div>
+</div>
+
+<div class="controls">
+  <button onclick="expandAll()">Expand all</button>
+  <button onclick="collapseAll()">Collapse all</button>
+</div>
+
+<div class="main">
+  <div class="tree-pane">
+    
+<details class="node node-sem" open>
+  <summary class="node-summary" style="border-left-color:#22d3ee">
+    <span class="badge" style="color:#22d3ee">observed</span>
+    <span class="node-text"><span class="dim">src=</span>user  Explain what a context variable is in Python in one sentence.</span>
+    <span class="ts dim">20:12:10</span>
+  </summary>
+  <div class="payload"><pre>{
+  &quot;source&quot;: &quot;user&quot;,
+  &quot;content&quot;: &quot;Explain what a context variable is in Python in one sentence.&quot;
+}</pre></div>
+  <div class="children">
+<details class="node node-tec" open>
+  <summary class="node-summary" style="border-left-color:#6b7280">
+    <span class="badge" style="color:#6b7280">llm call</span>
+    <span class="node-text"><span class="dim">qwen2.5-coder:7b</span>  83 tokens  <span class="dim">8580ms</span></span>
+    <span class="ts dim">20:12:18</span>
+  </summary>
+  <div class="payload"><pre>{
+  &quot;model&quot;: &quot;qwen2.5-coder:7b&quot;,
+  &quot;provider&quot;: &quot;ollama&quot;,
+  &quot;prompt_tokens&quot;: 42,
+  &quot;completion_tokens&quot;: 41,
+  &quot;latency_ms&quot;: 8580
+}</pre></div>
+  
+</details>
+<details class="node node-sem" open>
+  <summary class="node-summary" style="border-left-color:#fbbf24">
+    <span class="badge" style="color:#fbbf24">hypothesis</span>
+    <span class="node-text">A context variable in Python refers to any piece of data that holds some information relev  <span class="dim">conf=</span>0.9</span>
+    <span class="ts dim">20:12:18</span>
+  </summary>
+  <div class="payload"><pre>{
+  &quot;claim&quot;: &quot;A context variable in Python refers to any piece of data that holds some information relevant under certain conditions o&quot;,
+  &quot;confidence&quot;: 0.9,
+  &quot;basis&quot;: &quot;LLM response&quot;
+}</pre></div>
+  <div class="children">
+<details class="node node-tec" open>
+  <summary class="node-summary" style="border-left-color:#6b7280">
+    <span class="badge" style="color:#6b7280">llm call</span>
+    <span class="node-text"><span class="dim">qwen2.5-coder:7b</span>  215 tokens  <span class="dim">1355ms</span></span>
+    <span class="ts dim">20:12:20</span>
+  </summary>
+  <div class="payload"><pre>{
+  &quot;model&quot;: &quot;qwen2.5-coder:7b&quot;,
+  &quot;provider&quot;: &quot;ollama&quot;,
+  &quot;prompt_tokens&quot;: 100,
+  &quot;completion_tokens&quot;: 115,
+  &quot;latency_ms&quot;: 1355
+}</pre></div>
+  
+</details>
+<details class="node node-sem" open>
+  <summary class="node-summary" style="border-left-color:#60a5fa">
+    <span class="badge" style="color:#60a5fa">evidence</span>
+    <span class="node-text"><span class="sup-yes">[+]</span> Does the example match the definition?</span>
+    <span class="ts dim">20:12:20</span>
+  </summary>
+  <div class="payload"><pre>{
+  &quot;query&quot;: &quot;Does the example match the definition?&quot;,
+  &quot;result&quot;: &quot;Sure! Here&#x27;s a simple example demonstrating the use of context variables in Python. This code defines a context variable `username` with the value \&quot;JohnDoe\&quot;, checks if it&#x27;s not empty, and then prints &quot;,
+  &quot;supports&quot;: true
+}</pre></div>
+  
+</details>
+<details class="node node-sem" open>
+  <summary class="node-summary" style="border-left-color:#4ade80">
+    <span class="badge" style="color:#4ade80">verified</span>
+    <span class="node-text"><span class="confirmed">confirmed</span>  Definition and example are consistent.</span>
+    <span class="ts dim">20:12:20</span>
+  </summary>
+  <div class="payload"><pre>{
+  &quot;outcome&quot;: &quot;confirmed&quot;,
+  &quot;conclusion&quot;: &quot;Definition and example are consistent.&quot;
+}</pre></div>
+  
+</details>
+<details class="node node-sem" open>
+  <summary class="node-summary" style="border-left-color:#c084fc">
+    <span class="badge" style="color:#c084fc">decided</span>
+    <span class="node-text">Use contextvars.ContextVar for per-task state isolation.</span>
+    <span class="ts dim">20:12:20</span>
+  </summary>
+  <div class="payload"><pre>{
+  &quot;action&quot;: &quot;Use contextvars.ContextVar for per-task state isolation.&quot;,
+  &quot;rationale&quot;: &quot;Confirmed by LLM explanation and code example.&quot;
+}</pre></div>
+  
+</details></div>
+</details></div>
+</details>
+  </div>
+  <div class="side-pane">
+    <div class="token-chart"><h3>LLM calls</h3>
+<div class="bar-row">
+  <span class="bar-label dim">call 0</span>
+  <div class="bars">
+    <div class="bar bar-prompt" style="width:39px" title="prompt: 42"></div>
+    <div class="bar bar-compl"  style="width:38px" title="completion: 41"></div>
+  </div>
+  <span class="bar-num dim">83 tok  8580ms</span>
+</div>
+<div class="bar-row">
+  <span class="bar-label dim">call 1</span>
+  <div class="bars">
+    <div class="bar bar-prompt" style="width:93px" title="prompt: 100"></div>
+    <div class="bar bar-compl"  style="width:106px" title="completion: 115"></div>
+  </div>
+  <span class="bar-num dim">215 tok  1355ms</span>
+</div></div>
+    <div class="legend">
+      <h3>Event types</h3>
+      <div class="legend-item"><div class="legend-dot" style="background:#22d3ee"></div><span>observed</span></div><div class="legend-item"><div class="legend-dot" style="background:#fbbf24"></div><span>hypothesis</span></div><div class="legend-item"><div class="legend-dot" style="background:#60a5fa"></div><span>evidence</span></div><div class="legend-item"><div class="legend-dot" style="background:#4ade80"></div><span>verified</span></div><div class="legend-item"><div class="legend-dot" style="background:#c084fc"></div><span>decided</span></div><div class="legend-item"><div class="legend-dot" style="background:#86efac"></div><span>feedback</span></div><div class="legend-item"><div class="legend-dot" style="background:#6b7280"></div><span>llm call</span></div><div class="legend-item"><div class="legend-dot" style="background:#4b5563"></div><span>tool call</span></div><div class="legend-item"><div class="legend-dot" style="background:#f87171"></div><span>error</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+function expandAll() {
+  document.querySelectorAll('details.node').forEach(d => d.open = true);
+}
+function collapseAll() {
+  document.querySelectorAll('details.node').forEach(d => d.open = false);
+}
+</script>
+</body>
+</html>
