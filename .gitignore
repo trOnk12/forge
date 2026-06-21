@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+*.egg-info/
+dist/
+build/
+
+# Forge generated files
+*.forge
+
+# Tools
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Aider
+.aider.chat.history.md
+.aider.input.history
+.aider.tags.cache.v*/
+.DS_Store
+Thumbs.db
+.aider*

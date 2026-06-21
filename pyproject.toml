@@ -1,0 +1,16 @@
+[project]
+name = "forge"
+version = "0.1.0"
+description = "Local-first observability for AI agents."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "networkx",
+    "pydantic",
+    "rich",
+    "sqlite-utils",
+    "typer",
+]
+
+[project.scripts]
+forge = "forge.cli:app"
